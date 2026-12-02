@@ -38,6 +38,8 @@ export interface CustomerListItem {
   province: string | null;
   reputation: Reputation;
   noShowCount: number;
+  /** Its photo (backend from V139 on; missing before, and then the initials stay). */
+  profileImageUrl?: string | null;
 }
 
 export interface BusinessInteraction {
@@ -104,6 +106,9 @@ export interface OnboardingItem {
   lastContactAt: string | null;
   nextCallAt: string | null;
   due: boolean;
+  // Backend from V139 on.
+  profileImageUrl?: string | null;
+  visibleInApp?: boolean;
 }
 
 export interface OnboardingResponse {
@@ -299,6 +304,12 @@ export interface BusinessListItem {
   categories: string[];
   referralCode: string | null;
   referredCount: number;
+  // Backend from V139 on. Optional so an older backend still renders.
+  profileImageUrl?: string | null;
+  /** Taken out of the app by the team: only reachable by its link. */
+  excluded?: boolean;
+  /** Whether it shows in the app: same rule as the search and Explorar. */
+  visibleInApp?: boolean;
 }
 
 export interface BusinessDetail extends BusinessListItem {
@@ -308,6 +319,24 @@ export interface BusinessDetail extends BusinessListItem {
   cif: string | null;
   description: string | null;
   address: string | null;
+  postalCode: string | null;
+  // Why it does or does not show in the app (backend from V139 on).
+  coverImageUrl?: string | null;
+  deletionRequestedAt?: string | null;
+  hasLocation?: boolean;
+  missingServices?: boolean;
+  missingSchedule?: boolean;
+}
+
+/** PUT /admin/businesses/{id}: what the team may correct. */
+export interface UpdateBusinessRequest {
+  name: string;
+  phone: string;
+  cif: string | null;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  province: string | null;
   postalCode: string | null;
 }
 

@@ -61,7 +61,7 @@
                 <tr class="is-link" (click)="open(c)" (keydown.enter)="open(c)" tabindex="0">
                   <td>
                     <div class="cell-main">
-                      <app-avatar [name]="c.name" [size]="34" />
+                      <app-avatar [name]="c.name" [src]="c.profileImageUrl" [size]="34" />
                       <span class="cell-main__text">
                         <strong>{{ c.name }}</strong>
                         <small>&#64;{{ c.username }}@if (teamIds().has(c.id)) { · <strong class="t-success">Equipo del panel</strong> }</small>

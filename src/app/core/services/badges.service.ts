@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { BadgeKey } from '../navigation';
+import { BadgeKey, WELCOME_CALLS_ENABLED } from '../navigation';
 import { AdminApi } from './admin-api.service';
 import { liveReload } from './live.service';
 
@@ -38,10 +38,13 @@ export class BadgesService {
       next: (r) => this.patch('reports', r.totalElements),
       error: () => {},
     });
-    this.api.onboarding().subscribe({
-      next: (r) => this.patch('onboarding', r.summary.due),
-      error: () => {},
-    });
+    // Only while «Bienvenidas» is on (navigation.ts): nobody calls, nothing to count.
+    if (WELCOME_CALLS_ENABLED) {
+      this.api.onboarding().subscribe({
+        next: (r) => this.patch('onboarding', r.summary.due),
+        error: () => {},
+      });
+    }
   }
 
   private patch(key: BadgeKey, value: number) {

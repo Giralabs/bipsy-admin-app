@@ -3,21 +3,30 @@
     <div class="page-head__text">
       <h1 class="t-display">Negocios</h1>
       <p class="page-head__sub">
-        @if (testOnly()) {
+        @if (view() === 'new') {
+          Recién llegados, con lo que les queda de cortesía o de prueba
+        } @else if (testOnly()) {
           @if (data(); as d) { {{ int(d.totalElements) }} negocios de prueba, fuera de las cifras del panel } @else { Negocios de prueba }
         } @else {
           @if (data(); as d) { {{ int(d.totalElements) }} negocios en Bipsy Business } @else { Negocios de Bipsy Business }
         }
       </p>
     </div>
-    <div class="page-head__actions">
-      <button type="button" class="btn" (click)="export()" [disabled]="exporting()">
-        @if (exporting()) { <span class="spinner"></span> } @else { <span class="material-symbols-rounded">download</span> }
-        Exportar CSV
-      </button>
-    </div>
+    @if (view() === 'all') {
+      <div class="page-head__actions">
+        <button type="button" class="btn" (click)="export()" [disabled]="exporting()">
+          @if (exporting()) { <span class="spinner"></span> } @else { <span class="material-symbols-rounded">download</span> }
+          Exportar CSV
+        </button>
+      </div>
+    }
   </header>
 
+  <app-tabs class="bl-tabs" [options]="views" [value]="view()" (valueChange)="setView($event)" />
+
+  @if (view() === 'new') {
+    <app-new-businesses />
+  } @else {
   <div class="toolbar">
     <label class="search">
       <span class="material-symbols-rounded">search</span>
@@ -62,7 +71,7 @@
                 <tr class="is-link" (click)="open(b)" (keydown.enter)="open(b)" tabindex="0">
                   <td>
                     <div class="cell-main">
-                      <app-avatar [name]="b.name" [size]="34" [square]="true" />
+                      <app-avatar [name]="b.name" [src]="b.profileImageUrl" [size]="34" [square]="true" />
                       <span class="cell-main__text">
                         <strong>{{ b.name }}</strong>
                         <small>{{ b.categories.join(' · ') || b.email }}</small>
@@ -75,7 +84,16 @@
                   </td>
                   <td class="num">{{ b.referredCount }}</td>
                   <td class="t-muted nowrap">{{ b.createdAt | date: 'd MMM y' }}</td>
-                  <td><app-pill [meta]="state(b)" /></td>
+                  <td>
+                    <div class="cluster bl-state">
+                      <app-pill [meta]="state(b)" />
+                      @if (b.excluded) {
+                        <span class="pill pill--info" title="Excluido por el equipo: solo se llega por su enlace"><span class="material-symbols-rounded">visibility_off</span>Excluido</span>
+                      } @else if (b.visibleInApp === false && !b.banned) {
+                        <span class="pill pill--warn" title="No sale en la búsqueda ni en Explorar. En su ficha se ve por qué."><span class="material-symbols-rounded">visibility_off</span>No sale en la app</span>
+                      }
+                    </div>
+                  </td>
                 </tr>
               } @empty {
                 <tr>
@@ -102,4 +120,5 @@
       }
     }
   </div>
+  }
 </div>

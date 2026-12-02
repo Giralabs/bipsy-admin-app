@@ -10,3 +10,31 @@
 .bd-head { padding: 18px 22px 12px; margin: 0; }
 .bd-row { padding-left: 22px; padding-right: 18px; }
 .bd-pad { margin: 16px; }
+
+// ----- ¿Sale en la app? -----
+.bd-vis-ok .material-symbols-rounded { color: var(--clr-success-text); }
+
+.bd-vis { margin-bottom: 16px; }
+.bd-vis__head { display: flex; gap: 12px; align-items: flex-start; }
+.bd-vis__head > .material-symbols-rounded { font-size: 24px; color: var(--clr-warn-text); margin-top: 2px; }
+.bd-vis__list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.bd-vis__item { display: flex; gap: 10px; align-items: flex-start; }
+.bd-vis__item > .material-symbols-rounded { font-size: 20px; color: var(--clr-danger-text); flex: none; }
+.bd-vis__item.is-ok > .material-symbols-rounded { color: var(--clr-success-text); }
+.bd-vis__item.is-soft > .material-symbols-rounded { color: var(--clr-warn-text); }
+.bd-vis__item > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 0.875rem; }
+.bd-vis__item.is-ok strong { font-weight: 600; color: var(--clr-text-2); }
+.bd-vis__item small { color: var(--clr-text-2); line-height: 1.45; }
+
+// ----- Editar datos -----
+.bd-edit__warn { margin-top: 12px; align-items: flex-start; }
+.bd-edit__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bd-edit__row--3 { grid-template-columns: 120px 1fr 1fr; }
+@media (max-width: 560px) {
+  .bd-edit__row, .bd-edit__row--3 { grid-template-columns: 1fr; }
+}
+.bd-edit__diff { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.bd-edit__diff li { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--clr-field); font-size: 0.875rem; }
+.bd-edit__diff .material-symbols-rounded { font-size: 16px; color: var(--clr-text-3); }
+.bd-edit__before { color: var(--clr-text-2); text-decoration: line-through; white-space: pre-wrap; word-break: break-word; }
+.bd-edit__after { font-weight: 600; white-space: pre-wrap; word-break: break-word; }

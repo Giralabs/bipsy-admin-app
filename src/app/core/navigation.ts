@@ -5,6 +5,15 @@
 
 export type BadgeKey = 'tickets' | 'improvements' | 'reports' | 'onboarding';
 
+/**
+ * «Bienvenidas»: the list of new businesses to phone, with the call log.
+ * Switched off for now: we are not calling. The screen, its route and the
+ * backend are all still there; set this to true to bring back the menu entry,
+ * its counter and the «por llamar» line in Resumen. Meanwhile the new
+ * businesses, with their free days, are in Negocios › Nuevos and in Resumen.
+ */
+export const WELCOME_CALLS_ENABLED = false;
+
 export interface NavItem {
   path: string;
   label: string;
@@ -42,15 +51,19 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/businesses',
         label: 'Negocios',
         icon: 'storefront',
-        description: 'Fichas, plan y acceso, clientes, equipo y reseñas.',
+        description: 'Fichas, nuevos y sus días gratis, plan y acceso, equipo y reseñas.',
       },
-      {
-        path: '/onboarding',
-        label: 'Bienvenidas',
-        icon: 'call',
-        description: 'Negocios en cortesía o prueba a los que llamar antes de que paguen.',
-        badge: 'onboarding',
-      },
+      ...(WELCOME_CALLS_ENABLED
+        ? [
+            {
+              path: '/onboarding',
+              label: 'Bienvenidas',
+              icon: 'call',
+              description: 'Negocios en cortesía o prueba a los que llamar antes de que paguen.',
+              badge: 'onboarding' as BadgeKey,
+            },
+          ]
+        : []),
     ],
   },
   {

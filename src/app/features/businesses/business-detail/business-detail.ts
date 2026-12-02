@@ -11,7 +11,9 @@ import {
   Grant,
   Plan,
   Ticket,
+  UpdateBusinessRequest,
 } from '../../../core/models/admin.models';
+import { businessVisibility } from '../../../core/utils/visibility';
 import { AdminApi } from '../../../core/services/admin-api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -57,6 +59,39 @@ function businessSlug(id: number, name: string): string {
   return slug ? `${slug}-${id}` : String(id);
 }
 
+/** What the team may correct, in the order the form shows it. */
+const FIELD_LABELS: Record<keyof UpdateBusinessRequest, string> = {
+  name: 'Nombre',
+  phone: 'Teléfono',
+  cif: 'CIF / NIF',
+  address: 'Dirección',
+  postalCode: 'Código postal',
+  city: 'Localidad',
+  province: 'Provincia',
+  description: 'Descripción',
+};
+
+function norm(v: string | null | undefined): string {
+  return (v ?? '').trim();
+}
+
+function emptyForm(): UpdateBusinessRequest {
+  return { name: '', phone: '', cif: null, description: null, address: null, city: null, province: null, postalCode: null };
+}
+
+function formOf(b: BusinessDetail): UpdateBusinessRequest {
+  return {
+    name: b.name,
+    phone: b.phone,
+    cif: b.cif,
+    description: b.description,
+    address: b.address,
+    city: b.city,
+    province: b.province,
+    postalCode: b.postalCode,
+  };
+}
+
 @Component({
   selector: 'app-business-detail',
   imports: [
@@ -93,6 +128,35 @@ export class BusinessDetailPage {
   protected readonly banning = signal(false);
   protected readonly confirmTest = signal(false);
   protected readonly markingTest = signal(false);
+
+  protected readonly confirmExclude = signal(false);
+  protected readonly excluding = signal(false);
+
+  /** Editing: the form, then a review of exactly what will change, then save. */
+  protected readonly editOpen = signal(false);
+  protected readonly editStep = signal<'form' | 'review'>('form');
+  protected readonly editForm = signal<UpdateBusinessRequest>(emptyForm());
+  protected readonly savingEdit = signal(false);
+
+  /** Why it does or does not show in the app, condition by condition. */
+  protected readonly visibility = computed(() => {
+    const b = this.business();
+    return b ? businessVisibility(b) : null;
+  });
+  protected readonly failing = computed(() => this.visibility()?.checks.filter((c) => !c.ok) ?? []);
+
+  /** Field by field, what the save would change. */
+  protected readonly editChanges = computed(() => {
+    const b = this.business();
+    if (!b) return [];
+    const f = this.editForm();
+    const now: UpdateBusinessRequest = formOf(b);
+    return (Object.keys(FIELD_LABELS) as (keyof UpdateBusinessRequest)[])
+      .filter((k) => norm(now[k]) !== norm(f[k]))
+      .map((k) => ({ field: FIELD_LABELS[k], before: norm(now[k]) || '(vacío)', after: norm(f[k]) || '(vacío)' }));
+  });
+
+  protected readonly editValid = computed(() => !!norm(this.editForm().name) && !!norm(this.editForm().phone));
 
   protected readonly grantOpen = signal(false);
   protected readonly revokeTarget = signal<Grant | null>(null);
@@ -233,6 +297,79 @@ export class BusinessDetailPage {
         this.markingTest.set(false);
         this.confirmTest.set(false);
         this.toast.error(err, 'No se ha podido cambiar la marca de prueba.');
+      },
+    });
+  }
+
+  // ----- EXCLUDE FROM THE APP --------------------
+
+  protected toggleExcluded() {
+    const b = this.business();
+    if (!b) return;
+    this.excluding.set(true);
+    this.api.setBusinessExcluded(this.businessId, !b.excluded).subscribe({
+      next: () => {
+        this.excluding.set(false);
+        this.confirmExclude.set(false);
+        this.toast.success(
+          b.excluded ? 'Vuelve a salir en la app.' : 'Excluido: ya no sale en ningún sitio de la app.',
+        );
+        this.history.set(null);
+        this.load();
+      },
+      error: (err) => {
+        this.excluding.set(false);
+        this.confirmExclude.set(false);
+        this.toast.error(err, 'No se ha podido cambiar la exclusión.');
+      },
+    });
+  }
+
+  // ----- EDIT --------------------
+
+  protected openEdit() {
+    const b = this.business();
+    if (!b) return;
+    this.editForm.set(formOf(b));
+    this.editStep.set('form');
+    this.editOpen.set(true);
+  }
+
+  protected setField(key: keyof UpdateBusinessRequest, value: string) {
+    this.editForm.update((f) => ({ ...f, [key]: value }));
+  }
+
+  /** First step: nothing is saved, the changes are shown to be read again. */
+  protected reviewEdit() {
+    if (!this.editValid() || this.editChanges().length === 0) return;
+    this.editStep.set('review');
+  }
+
+  protected saveEdit() {
+    const f = this.editForm();
+    const req: UpdateBusinessRequest = {
+      name: norm(f.name),
+      phone: norm(f.phone),
+      cif: norm(f.cif) || null,
+      description: norm(f.description) || null,
+      address: norm(f.address) || null,
+      city: norm(f.city) || null,
+      province: norm(f.province) || null,
+      postalCode: norm(f.postalCode) || null,
+    };
+    this.savingEdit.set(true);
+    this.api.updateBusiness(this.businessId, req).subscribe({
+      next: (b) => {
+        this.savingEdit.set(false);
+        this.editOpen.set(false);
+        this.business.set(b);
+        this.history.set(null);
+        this.toast.success('Datos del negocio guardados. Queda en Auditoría.');
+      },
+      error: (err) => {
+        this.savingEdit.set(false);
+        this.editStep.set('form');
+        this.toast.error(err, 'No se han podido guardar los cambios.');
       },
     });
   }

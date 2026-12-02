@@ -1,7 +1,10 @@
 import { DatePipe, LowerCasePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuditLogEntry, DashboardStats, Report, Ticket } from '../../core/models/admin.models';
+import { AuditLogEntry, DashboardStats, OnboardingResponse, Report, Ticket } from '../../core/models/admin.models';
+import { WELCOME_CALLS_ENABLED } from '../../core/navigation';
+import { endingSoon, freeDaysLeft, isFree } from '../../core/utils/free-days';
+import { Avatar } from '../../shared/components/avatar/avatar';
 import { AdminApi } from '../../core/services/admin-api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BadgesService } from '../../core/services/badges.service';
@@ -13,6 +16,7 @@ import {
   bookingStatus,
   entityRoute,
   entityType,
+  onboardingStage,
   reportReason,
   ticketPriority,
   ticketStatus,
@@ -29,7 +33,7 @@ interface BarEntry {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, DatePipe, LowerCasePipe, Pill],
+  imports: [RouterLink, DatePipe, LowerCasePipe, Pill, Avatar],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -43,6 +47,16 @@ export class Dashboard {
   protected readonly pendingReports = signal<Report[]>([]);
   protected readonly pendingReportsTotal = signal(0);
   protected readonly activity = signal<AuditLogEntry[]>([]);
+  /** The last 60 days of sign-ups, for «Nuevos negocios». */
+  protected readonly newBusinesses = signal<OnboardingResponse | null>(null);
+  /** Still on courtesy or trial, the fewest days left first. */
+  protected readonly freshFree = computed(() =>
+    (this.newBusinesses()?.items ?? [])
+      .filter(isFree)
+      .sort((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999))
+      .slice(0, 5),
+  );
+  protected readonly freeDays = { left: freeDaysLeft, soon: endingSoon, stage: onboardingStage };
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly now = new Date();
@@ -88,8 +102,12 @@ export class Dashboard {
     // Per-kind counters come from BadgesService: the backend dashboard adds
     // support and improvements up into the same figure.
     const { tickets: open, improvements, onboarding } = this.badges.counts();
+    const ending = this.newBusinesses()?.summary.endingSoon ?? 0;
     return [
-      { icon: 'call', value: onboarding, label: onboarding === 1 ? 'negocio nuevo por llamar' : 'negocios nuevos por llamar', link: '/onboarding', query: {}, hot: onboarding > 0 },
+      // The calls are switched off (navigation.ts): instead, who is about to run out of free days.
+      WELCOME_CALLS_ENABLED
+        ? { icon: 'call', value: onboarding, label: onboarding === 1 ? 'negocio nuevo por llamar' : 'negocios nuevos por llamar', link: '/onboarding', query: {}, hot: onboarding > 0 }
+        : { icon: 'timer', value: ending, label: ending === 1 ? 'negocio nuevo al que se le acaba lo gratis en ≤ 3 días' : 'negocios nuevos a los que se les acaba lo gratis en ≤ 3 días', link: '/businesses', query: { view: 'new', nf: 'ending' }, hot: ending > 0 },
       { icon: 'mark_email_unread', value: open, label: open === 1 ? 'ticket sin atender' : 'tickets sin atender', link: '/tickets', query: { status: 'OPEN' }, hot: open > 0 },
       { icon: 'lightbulb', value: improvements, label: improvements === 1 ? 'solicitud de mejora' : 'solicitudes de mejora', link: '/improvements', query: { status: 'OPEN' }, hot: improvements > 0 },
       { icon: 'flag', value: this.pendingReportsTotal(), label: 'reportes pendientes', link: '/reports', query: { status: 'PENDING' }, hot: this.pendingReportsTotal() > 0 },
@@ -136,6 +154,8 @@ export class Dashboard {
     });
 
     this.api.auditLog(0, 6).subscribe({ next: (r) => this.activity.set(r.content), error: () => {} });
+
+    this.api.onboarding(60).subscribe({ next: (r) => this.newBusinesses.set(r), error: () => {} });
   }
 
   protected subject(t: Ticket): string {
