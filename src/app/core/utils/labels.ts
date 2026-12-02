@@ -162,6 +162,9 @@ export const auditAction = lookup({
   PAYMENT_CHARGE_MANUAL: { label: 'Registró a mano un', tone: 'mint', icon: 'point_of_sale' },
   PAYMENT_RETRY: { label: 'Reintentó un', tone: 'warn', icon: 'replay' },
   ONBOARDING_CALL: { label: 'Registró una llamada de bienvenida a', tone: 'mint', icon: 'call' },
+  EDIT_BUSINESS: { label: 'Editó los datos de', tone: 'warn', icon: 'edit' },
+  EXCLUDE_FROM_APP: { label: 'Excluyó de la app a', tone: 'warn', icon: 'visibility_off' },
+  INCLUDE_IN_APP: { label: 'Volvió a incluir en la app a', tone: 'success', icon: 'visibility' },
 });
 
 export const onboardingStage = lookup({

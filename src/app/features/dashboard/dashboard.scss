@@ -73,3 +73,7 @@
 @media (max-width: 1100px) {
   .dash-split { grid-template-columns: minmax(0, 1fr); }
 }
+
+// «Nuevos negocios»: photo, name and the free days left
+.dash-new { gap: 12px; }
+.dash-new__sum { margin-bottom: 4px; }

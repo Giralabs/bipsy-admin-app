@@ -135,6 +135,44 @@
         </div>
 
         <div class="stack">
+          <!-- What «Bienvenidas» showed, without the calls: who has just
+               arrived and how much free time each one has left. -->
+          <section class="card card--flush">
+            <div class="card__head">
+              <h2 class="card__title">Nuevos negocios</h2>
+              <a routerLink="/businesses" [queryParams]="{ view: 'new' }" class="card__link">Ver todos<span class="material-symbols-rounded">chevron_right</span></a>
+            </div>
+            @if (newBusinesses(); as nb) {
+              <p class="t-caption dash-pad dash-new__sum">
+                {{ nb.summary.total }} {{ nb.summary.total === 1 ? 'alta' : 'altas' }} en 60 días ·
+                {{ nb.summary.welcome }} en cortesía · {{ nb.summary.trial }} en prueba · {{ nb.summary.payingNew }} ya pagan
+              </p>
+              @if (freshFree().length === 0) {
+                <p class="t-body dash-pad">Ningún negocio nuevo está ahora en cortesía ni en prueba.</p>
+              } @else {
+                <div class="dash-list">
+                  @for (i of freshFree(); track i.businessId) {
+                    <a class="row dash-new" [routerLink]="['/businesses', i.businessId]">
+                      <app-avatar [name]="i.name" [src]="i.profileImageUrl" [size]="32" [square]="true" />
+                      <span class="row__label">
+                        <span class="t-clip">{{ i.name }}</span>
+                        <small [class.t-danger]="freeDays.soon(i)">
+                          {{ freeDays.left(i) || freeDays.stage(i.stage).label }}@if (i.endsAt) { · hasta el {{ i.endsAt | date: "d 'de' MMM" }} }
+                        </small>
+                      </span>
+                      <span class="row__trail">
+                        <app-pill [meta]="freeDays.stage(i.stage)" />
+                        <span class="material-symbols-rounded row__chevron">chevron_right</span>
+                      </span>
+                    </a>
+                  }
+                </div>
+              }
+            } @else {
+              <div class="dash-pad"><span class="skeleton" style="height: 120px; border-radius: 12px; display: block"></span></div>
+            }
+          </section>
+
           <section class="card">
             <div class="card__head">
               <h2 class="card__title">Tickets por estado</h2>

@@ -53,6 +53,7 @@ import {
   TicketKind,
   TicketPriority,
   TicketStatus,
+  UpdateBusinessRequest,
   UpdateMaintenanceRequest,
 } from '../models/admin.models';
 
@@ -166,6 +167,17 @@ export class AdminApi {
   setBusinessTestAccount(id: number, testAccount: boolean) {
     const url = `${this.api}/admin/businesses/${id}/test-account`;
     return testAccount ? this.http.post<void>(url, {}) : this.http.delete<void>(url);
+  }
+
+  /** Corrects its public and tax details. FULL scope only; logged in the audit log with what changed. */
+  updateBusiness(id: number, req: UpdateBusinessRequest) {
+    return this.http.put<BusinessDetail>(`${this.api}/admin/businesses/${id}`, req);
+  }
+
+  /** Excluded: out of the search, Explorar, featured, favourites… everywhere in the app but its own link. */
+  setBusinessExcluded(id: number, excluded: boolean) {
+    const url = `${this.api}/admin/businesses/${id}/excluded`;
+    return excluded ? this.http.post<void>(url, {}) : this.http.delete<void>(url);
   }
 
   businessSubscriptions(id: number) {

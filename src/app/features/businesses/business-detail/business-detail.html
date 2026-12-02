@@ -18,7 +18,7 @@
     </div>
   } @else if (business(); as b) {
     <header class="profile">
-      <app-avatar [name]="b.name" [size]="72" [square]="true" />
+      <app-avatar [name]="b.name" [src]="b.profileImageUrl" [size]="72" [square]="true" />
       <div class="profile__text">
         <h1 class="t-h2">{{ b.name }}</h1>
         <p class="profile__sub">
@@ -28,6 +28,7 @@
         </p>
         <div class="cluster profile__pills">
           <app-pill [meta]="state(b)" />
+          @if (b.excluded) { <span class="pill pill--info"><span class="material-symbols-rounded">visibility_off</span>Excluido de la app</span> }
           @if (b.testAccount) { <span class="pill pill--info"><span class="material-symbols-rounded">science</span>Cuenta de prueba</span> }
           @if (activeSubscription(); as s) { <span class="pill pill--mint"><span class="material-symbols-rounded">workspace_premium</span>{{ s.planName }}</span> }
           @for (cat of b.categories; track cat) { <span class="pill">{{ cat }}</span> }
@@ -43,6 +44,12 @@
           <span class="material-symbols-rounded">open_in_new</span>Ver en la web
         </a>
         @if (auth.canManage()) {
+          <button type="button" class="btn btn--ghost" (click)="openEdit()">
+            <span class="material-symbols-rounded">edit</span>Editar datos
+          </button>
+          <button type="button" class="btn btn--ghost" (click)="confirmExclude.set(true)">
+            <span class="material-symbols-rounded">{{ b.excluded ? 'visibility' : 'visibility_off' }}</span>{{ b.excluded ? 'Volver a incluir' : 'Excluir de la app' }}
+          </button>
           <button type="button" class="btn btn--ghost" (click)="confirmTest.set(true)">
             <span class="material-symbols-rounded">science</span>{{ b.testAccount ? 'Quitar marca de prueba' : 'Marcar como prueba' }}
           </button>
@@ -58,8 +65,43 @@
     }
     @if (b.banned) {
       <p class="notice notice--danger bd-banner"><span class="material-symbols-rounded fill">block</span>Este negocio está baneado: ni el dueño ni sus profesionales pueden iniciar sesión.</p>
-    } @else if (!b.setupComplete) {
-      <p class="notice notice--warn bd-banner"><span class="material-symbols-rounded fill">pending</span>Aún no ha terminado el alta, así que no aparece en Explorar.</p>
+    }
+
+    <!-- ¿Sale en la app? The same rule as the search and Explorar, spelled out
+         condition by condition, with who fixes each one and where. -->
+    @if (visibility(); as v) {
+      @if (v.visible !== false && failing().length === 0) {
+        <p class="notice bd-banner bd-vis-ok">
+          <span class="material-symbols-rounded fill">visibility</span>
+          Sale en la app: en la búsqueda, en el mapa y en Explorar (y en destacados cuando le toca).
+        </p>
+      } @else if (v.visible !== false) {
+        <!-- Visible, with something that only makes it harder to find -->
+        @for (c of failing(); track c.key) {
+          <p class="notice notice--warn bd-banner"><span class="material-symbols-rounded fill">location_off</span>Sale en la app, pero: {{ c.fix }}</p>
+        }
+      } @else {
+        <section class="card bd-vis">
+          <div class="bd-vis__head">
+            <span class="material-symbols-rounded fill">visibility_off</span>
+            <div>
+              <h2 class="card__title">No sale en la app</h2>
+              <p class="t-caption">Ni en la búsqueda ni en Explorar: solo se llega con su enlace. Esto es lo que lo impide:</p>
+            </div>
+          </div>
+          <ul class="bd-vis__list">
+            @for (c of v.checks; track c.key) {
+              <li class="bd-vis__item" [class.is-ok]="c.ok" [class.is-soft]="!c.ok && !c.blocking">
+                <span class="material-symbols-rounded">{{ c.ok ? 'check_circle' : c.blocking ? 'cancel' : 'error' }}</span>
+                <span>
+                  <strong>{{ c.label }}</strong>
+                  @if (!c.ok) { <small>{{ c.fix }}</small> }
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
     }
 
     <app-tabs class="bd-tabs" [options]="tabs()" [value]="tab()" (valueChange)="setTab($event)" />
@@ -275,6 +317,100 @@
       (confirmed)="toggleTestAccount()"
       (cancelled)="confirmTest.set(false)"
     />
+
+    <app-confirm-modal
+      [open]="confirmExclude()"
+      [busy]="excluding()"
+      [tone]="b.excluded ? 'primary' : 'danger'"
+      [title]="b.excluded ? '¿Volver a incluir ' + b.name + ' en la app?' : '¿Excluir ' + b.name + ' de la app?'"
+      [message]="b.excluded
+        ? 'Volverá a salir en la búsqueda, en el mapa, en Explorar y en destacados en cuanto cumpla lo demás (alta terminada, portada…).'
+        : 'Dejará de salir en la búsqueda, en el mapa, en Explorar, en destacados, en Favoritos y en «Volver a reservar». Su ficha seguirá abriendo por su enlace, QR o subdominio, y ahí se podrá reservar. Es para cuentas de prueba: un negocio real excluido pierde a los clientes que lo buscan.'"
+      [confirmLabel]="b.excluded ? 'Volver a incluir' : 'Excluir de la app'"
+      (confirmed)="toggleExcluded()"
+      (cancelled)="confirmExclude.set(false)"
+    />
+
+    @if (editOpen()) {
+      <div class="scrim" (click)="!savingEdit() && editOpen.set(false)">
+        <form class="dialog dialog--wide bd-edit" (click)="$event.stopPropagation()"
+              (submit)="$event.preventDefault(); editStep() === 'form' ? reviewEdit() : saveEdit()">
+          @if (editStep() === 'form') {
+            <h2 class="dialog__title">Editar {{ b.name }}</h2>
+            <p class="notice notice--warn bd-edit__warn">
+              <span class="material-symbols-rounded fill">warning</span>
+              <span>Estás cambiando los datos de un negocio real. Lo que guardes se verá al momento en su ficha pública, en la app de los clientes y en su Bipsy Business, y quedará en Auditoría con tu nombre. Antes de guardar podrás revisar los cambios.</span>
+            </p>
+            <div class="dialog__body">
+              <label class="field">
+                <span class="field__label">Nombre</span>
+                <input class="input" maxlength="120" [value]="editForm().name" (input)="setField('name', $any($event.target).value)" required />
+              </label>
+              <div class="bd-edit__row">
+                <label class="field">
+                  <span class="field__label">Teléfono</span>
+                  <input class="input" type="tel" maxlength="30" [value]="editForm().phone" (input)="setField('phone', $any($event.target).value)" required />
+                </label>
+                <label class="field">
+                  <span class="field__label">CIF / NIF</span>
+                  <input class="input" maxlength="20" [value]="editForm().cif ?? ''" (input)="setField('cif', $any($event.target).value)" />
+                </label>
+              </div>
+              <label class="field">
+                <span class="field__label">Dirección</span>
+                <input class="input" maxlength="255" [value]="editForm().address ?? ''" (input)="setField('address', $any($event.target).value)" />
+                <span class="field__hint">Solo el texto: el punto en el mapa lo fija el negocio con el buscador de direcciones.</span>
+              </label>
+              <div class="bd-edit__row bd-edit__row--3">
+                <label class="field">
+                  <span class="field__label">Código postal</span>
+                  <input class="input" maxlength="10" [value]="editForm().postalCode ?? ''" (input)="setField('postalCode', $any($event.target).value)" />
+                </label>
+                <label class="field">
+                  <span class="field__label">Localidad</span>
+                  <input class="input" maxlength="100" [value]="editForm().city ?? ''" (input)="setField('city', $any($event.target).value)" />
+                </label>
+                <label class="field">
+                  <span class="field__label">Provincia</span>
+                  <input class="input" maxlength="100" [value]="editForm().province ?? ''" (input)="setField('province', $any($event.target).value)" />
+                </label>
+              </div>
+              <label class="field">
+                <span class="field__label">Descripción</span>
+                <textarea class="input" rows="4" maxlength="1000" [value]="editForm().description ?? ''" (input)="setField('description', $any($event.target).value)"></textarea>
+              </label>
+              <p class="field__hint">El email no se cambia aquí: es con el que entra en Bipsy Business.</p>
+            </div>
+            <div class="dialog__actions">
+              <button type="button" class="btn btn--ghost" (click)="editOpen.set(false)">Cancelar</button>
+              <button type="submit" class="btn btn--primary" [disabled]="!editValid() || editChanges().length === 0">
+                {{ editChanges().length === 0 ? 'Sin cambios' : 'Revisar cambios' }}
+              </button>
+            </div>
+          } @else {
+            <h2 class="dialog__title">¿Guardar estos cambios en {{ b.name }}?</h2>
+            <p class="dialog__text">Se verán al momento en su ficha, en la app y en su Bipsy Business. Quedan en Auditoría tal cual, por si hay que deshacerlos a mano.</p>
+            <ul class="bd-edit__diff">
+              @for (c of editChanges(); track c.field) {
+                <li>
+                  <strong>{{ c.field }}</strong>
+                  <span class="bd-edit__before">{{ c.before }}</span>
+                  <span class="material-symbols-rounded" aria-hidden="true">arrow_downward</span>
+                  <span class="bd-edit__after">{{ c.after }}</span>
+                </li>
+              }
+            </ul>
+            <div class="dialog__actions">
+              <button type="button" class="btn btn--ghost" (click)="editStep.set('form')" [disabled]="savingEdit()">Volver a editar</button>
+              <button type="submit" class="btn btn--danger" [disabled]="savingEdit()">
+                @if (savingEdit()) { <span class="spinner"></span> }
+                Guardar {{ editChanges().length === 1 ? 'el cambio' : 'los ' + editChanges().length + ' cambios' }}
+              </button>
+            </div>
+          }
+        </form>
+      </div>
+    }
 
     <app-confirm-modal
       [open]="!!revokeTarget()"
